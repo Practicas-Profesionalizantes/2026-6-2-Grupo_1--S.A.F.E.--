@@ -33,7 +33,7 @@ const navRRHH = [
   { to: "/rrhh/puestos", label: "Puestos", icon: BriefcaseBusiness },
   { to: "/rrhh/evaluaciones", label: "Evaluaciones", icon: ClipboardList },
   { to: "/rrhh/entrevistas", label: "Entrevistas", icon: CalendarClock },
-  { to: "/rrhh/ranking", label: "Ranking IA", icon: Trophy },
+  { to: "/rrhh/ranking", label: "Ranking", icon: Trophy },
   { to: "/rrhh/historial", label: "Historial", icon: History },
 ];
 
