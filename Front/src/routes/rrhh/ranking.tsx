@@ -30,6 +30,9 @@ function Ranking() {
   const [postulanteSeleccionado, setPostulanteSeleccionado] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState("");
   const [cargando, setCargando] = useState(true);
+  const [busqueda, setBusqueda] = useState("");
+  const [puestoFiltro, setPuestoFiltro] = useState("TODOS");
+  const [estadoFiltro, setEstadoFiltro] = useState("TODOS");
 
   async function cargarDatos() {
     setCargando(true);
@@ -89,7 +92,18 @@ function Ranking() {
     return { ...item, evaluacionPromedio, evaluacionesFinalizadas };
   }), [filas]);
 
-  const seleccionado = filasConMetricas.find((item) => `${item.idPuesto}-${item.idPostulante}` === postulanteSeleccionado) ?? filasConMetricas[0];
+  const puestos = useMemo(() => Array.from(new Set(filasConMetricas.map((item) => item.puesto))).sort(), [filasConMetricas]);
+  const estados = useMemo(() => Array.from(new Set(filasConMetricas.map((item) => item.estado))).sort(), [filasConMetricas]);
+  const filasVisibles = useMemo(() => {
+    const termino = busqueda.trim().toLowerCase();
+    return filasConMetricas.filter((item) => {
+      const coincideTexto = !termino || item.nombre.toLowerCase().includes(termino) || item.email.toLowerCase().includes(termino);
+      const coincidePuesto = puestoFiltro === "TODOS" || item.puesto === puestoFiltro;
+      const coincideEstado = estadoFiltro === "TODOS" || item.estado === estadoFiltro;
+      return coincideTexto && coincidePuesto && coincideEstado;
+    });
+  }, [busqueda, estadoFiltro, filasConMetricas, puestoFiltro]);
+  const seleccionado = filasVisibles.find((item) => `${item.idPuesto}-${item.idPostulante}` === postulanteSeleccionado) ?? filasVisibles[0];
 
   const promedioGeneral = filas.length
     ? Math.round(filas.reduce((total, item) => total + score(item.promedioFinal), 0) / filas.length)
@@ -103,8 +117,14 @@ function Ranking() {
         <Reveal className="xl:col-span-2">
           <Panel titulo="Posiciones" accion={<button onClick={() => void cargarDatos()} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"><RefreshCw className="size-4" /> Actualizar</button>}>
             {cargando ? <p className="text-sm text-muted-foreground">Cargando ranking...</p> : filas.length ? (
+              <>
+                <div className="mb-5 grid gap-3 md:grid-cols-[minmax(0,1.5fr)_minmax(180px,1fr)_minmax(180px,1fr)]">
+                  <input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Buscar por nombre o email" className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary" />
+                  <select value={puestoFiltro} onChange={(event) => setPuestoFiltro(event.target.value)} className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary"><option value="TODOS">Todos los puestos</option>{puestos.map((puesto) => <option key={puesto} value={puesto}>{puesto}</option>)}</select>
+                  <select value={estadoFiltro} onChange={(event) => setEstadoFiltro(event.target.value)} className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary"><option value="TODOS">Todos los estados</option>{estados.map((estado) => <option key={estado} value={estado}>{estado.replaceAll("_", " ")}</option>)}</select>
+                </div>
               <ul className="space-y-3">
-                {filasConMetricas.map((item) => <li key={`${item.idPuesto}-${item.idPostulante}`} onClick={() => setPostulanteSeleccionado(`${item.idPuesto}-${item.idPostulante}`)} aria-pressed={seleccionado?.idPuesto === item.idPuesto && seleccionado?.idPostulante === item.idPostulante} className={`lift flex cursor-pointer flex-wrap items-center gap-4 rounded-xl border p-4 transition-colors ${seleccionado?.idPuesto === item.idPuesto && seleccionado?.idPostulante === item.idPostulante ? "border-primary/70 bg-primary/10" : "border-border bg-surface-2/45 hover:border-primary/40"}`}>
+                {filasVisibles.map((item) => <li key={`${item.idPuesto}-${item.idPostulante}`} onClick={() => setPostulanteSeleccionado(`${item.idPuesto}-${item.idPostulante}`)} aria-pressed={seleccionado?.idPuesto === item.idPuesto && seleccionado?.idPostulante === item.idPostulante} className={`lift flex cursor-pointer flex-wrap items-center gap-4 rounded-xl border p-4 transition-colors ${seleccionado?.idPuesto === item.idPuesto && seleccionado?.idPostulante === item.idPostulante ? "border-primary/70 bg-primary/10" : "border-border bg-surface-2/45 hover:border-primary/40"}`}>
                   <span className={`grid size-10 shrink-0 place-items-center rounded-xl font-display font-semibold ${item.posicion === 1 ? "bg-[image:var(--gradient-primary)] text-primary-foreground glow-shadow" : "border border-border bg-surface text-muted-foreground"}`}>{item.posicion}</span>
                   <div className="min-w-44 flex-1"><p className="font-medium">{item.nombre}</p><p className="text-sm text-muted-foreground">{item.email}</p><p className="mt-1 text-xs text-muted-foreground">{item.puesto}</p></div>
                   <div className="text-sm"><p className="text-muted-foreground">Score CV</p><ScoreBar value={score(item.scoreCv)} /></div>
@@ -112,6 +132,8 @@ function Ranking() {
                   <div className="text-right"><p className="text-xs text-muted-foreground">Puntaje final</p><p className="font-display text-2xl font-semibold gradient-text">{score(item.promedioFinal)}</p></div>
                 </li>)}
               </ul>
+              {!filasVisibles.length ? <p className="rounded-xl border border-border bg-surface-2/45 p-4 text-sm text-muted-foreground">No hay postulantes que coincidan con los filtros seleccionados.</p> : null}
+              </>
             ) : <p className="rounded-xl border border-border bg-surface-2/45 p-4 text-sm text-muted-foreground">Todavia no hay candidatos que cumplan las condiciones para ingresar al ranking.</p>}
           </Panel>
         </Reveal>
